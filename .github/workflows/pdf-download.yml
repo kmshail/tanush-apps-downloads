@@ -1,0 +1,27 @@
+name: Publish verified website downloads for Tanush PDF
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mirror:
+    if: github.ref == 'refs/heads/main' && github.repository == 'kmshail/tanush-apps-downloads'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Mirror public website files to the PDF release
+        working-directory: pdf/releases/v1.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk=Tanush-PDF-v1.4.apk
+          hash=2deca10160bcf7eabf40e34bff18a0695ea026fd76c3d80074b3156abb67c84f
+          echo "$hash  $apk" | cmp - "$apk.sha256"
+          sha256sum -c "$apk.sha256"
+          test "$(gh release view pdf-v1.4 --json isDraft --jq .isDraft)" = true
+          gh release upload pdf-v1.4 "$apk" "$apk.sha256"
+          test "$(gh release view pdf-v1.4 --json assets --jq '.assets[]|select(.name=="Tanush-PDF-v1.4.apk")|.digest')" = "sha256:$hash"
